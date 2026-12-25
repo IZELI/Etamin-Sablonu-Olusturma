@@ -280,7 +280,7 @@ body.fs .fs-row select{flex:1}
     <div>
       <h1>Çalışmalarım</h1>
       <p>Her şablonun ilerlemesi ayrı tutulur. Aynı bağlantıyı başka bir cihazda açtığında kaldığın yerden devam edersin.</p>
-      <p class="small muted" style="margin-top:4px" id="appVer">Sürüm 2.5 · içe aktarılan dosyalar için güvenlik denetimi</p>
+      <p class="small muted" style="margin-top:4px" id="appVer">Sürüm 2.6 · siyah-beyaz PDF'te backstitch ve düğümler renkli</p>
     </div>
     <div class="head-actions"><button class="btn" id="importBtn">Dosyadan içe aktar</button><button class="btn" id="backupBtn">Tümünü yedekle</button><input type="file" id="importFile" accept=".json,application/json" hidden></div>
   </div>
@@ -2292,7 +2292,7 @@ async function exportPdf(P) {
     <div class="field"><label>Kâğıt</label><div class="seg" data-k="paper"><button data-v="a4" class="on">A4</button><button data-v="letter">Letter</button><button data-v="a3">A3</button></div></div>
     <div class="field"><label>Kare boyutu</label><div class="seg" data-k="cell"><button data-v="2.5">Küçük 2,5 mm</button><button data-v="3" class="on">Normal 3 mm</button><button data-v="3.8">Büyük 3,8 mm</button></div>
       <span class="hint">Büyük kareler daha rahat okunur ama sayfa sayısı artar.</span></div>
-    <div class="field"><label>Baskı</label><div class="seg" data-k="color"><button data-v="1" class="on">Renkli simge</button><button data-v="0">Siyah-beyaz simge</button></div></div>
+    <div class="field"><label>Baskı</label><div class="seg" data-k="color"><button data-v="1" class="on">Renkli simge</button><button data-v="0">Siyah-beyaz simge (backstitch renkli)</button></div></div>
     <p class="small muted" id="pdfInfo" style="margin:4px 0 0"></p>`;
   const st = { paper: "a4", cell: 3, color: true };
   const info = () => { const L = pdfLayout(P, st); body.querySelector("#pdfInfo").textContent = `Şema ${L.pages.length} sayfaya bölünecek (${L.nx} × ${L.ny}); her sayfada en fazla ${L.cols} × ${L.rows} kare. Ayrıca kapak, sayfa düzeni ve renk anahtarı eklenir. Yazdırırken ölçeği “%100 / Gerçek boyut” seç.`; };
@@ -2415,8 +2415,8 @@ function pdfLegend(x, P, L, cols, page, pages, st) {
     const bsUsed = P.palette.map((p, i) => i).filter(i => bs[i]), knUsed = P.palette.map((p, i) => i).filter(i => kn[i]);
     if (bsUsed.length || knUsed.length) {
       txt(x, "Ek ilmekler", M, y, 3.6, 700); y += 6;
-      bsUsed.forEach(i => { const p = P.palette[i]; x.strokeStyle = st.color ? p.hex : "#111"; x.lineWidth = 0.6; x.beginPath(); x.moveTo(M, y - 1.2); x.lineTo(M + 10, y - 1.2); x.stroke(); txt(x, `Backstitch — ${palFull(p)} ${palName(p)}, 1 tel`, M + 14, y, 3, 400); y += 5.5; });
-      knUsed.forEach(i => { const p = P.palette[i]; x.fillStyle = st.color ? p.hex : "#111"; x.beginPath(); x.arc(M + 5, y - 1.2, 1.3, 0, Math.PI * 2); x.fill(); x.strokeStyle = "#111"; x.lineWidth = 0.15; x.stroke(); txt(x, `Fransız düğümü — ${palFull(p)} ${palName(p)}, 2 tel, 2 tur`, M + 14, y, 3, 400); y += 5.5; });
+      bsUsed.forEach(i => { const p = P.palette[i]; x.strokeStyle = safeHex(p.hex); x.lineWidth = 0.6; x.beginPath(); x.moveTo(M, y - 1.2); x.lineTo(M + 10, y - 1.2); x.stroke(); if (lum(hexToRgb(safeHex(p.hex))) > 0.6) { x.strokeStyle = "rgba(0,0,0,.5)"; x.lineWidth = 0.12; x.stroke(); } txt(x, `Backstitch — ${palFull(p)} ${palName(p)}, 1 tel`, M + 14, y, 3, 400); y += 5.5; });
+      knUsed.forEach(i => { const p = P.palette[i]; x.fillStyle = safeHex(p.hex); x.beginPath(); x.arc(M + 5, y - 1.2, 1.3, 0, Math.PI * 2); x.fill(); x.strokeStyle = "#111"; x.lineWidth = 0.15; x.stroke(); txt(x, `Fransız düğümü — ${palFull(p)} ${palName(p)}, 2 tel, 2 tur`, M + 14, y, 3, 400); y += 5.5; });
     }
     txt(x, "Çile sayıları tahminidir ve %15 fire payı içerir (1 çile = 8 m, 6 tel).", M, y + 3, 2.7, 400, "#777");
   }
@@ -2453,8 +2453,8 @@ function pdfChartPage(x, P, L, cols, st, idx) {
   x.save(); x.beginPath(); x.rect(gx, gy, pw, ph); x.clip();
   const hs = c / 2, ox = gx - pg.x0 * c, oy = gy - pg.y0 * c;
   x.lineCap = "round";
-  for (const sg of P.back) { const p = P.palette[sg[4]]; if (!p) continue; x.strokeStyle = st.color ? p.hex : "#111"; x.lineWidth = Math.max(0.35, c * 0.15); x.beginPath(); x.moveTo(ox + sg[0] * hs, oy + sg[1] * hs); x.lineTo(ox + sg[2] * hs, oy + sg[3] * hs); x.stroke(); if (st.color && lum(hexToRgb(p.hex)) > 0.6) { x.strokeStyle = "rgba(0,0,0,.5)"; x.lineWidth = 0.12; x.stroke(); } }
-  for (const k of P.knots) { const p = P.palette[k[2]]; if (!p) continue; x.beginPath(); x.arc(ox + k[0] * hs, oy + k[1] * hs, c * 0.28, 0, Math.PI * 2); x.fillStyle = st.color ? p.hex : "#111"; x.fill(); x.strokeStyle = "#111"; x.lineWidth = 0.15; x.stroke(); }
+  for (const sg of P.back) { const p = P.palette[sg[4]]; if (!p) continue; x.strokeStyle = safeHex(p.hex); x.lineWidth = Math.max(0.35, c * 0.15); x.beginPath(); x.moveTo(ox + sg[0] * hs, oy + sg[1] * hs); x.lineTo(ox + sg[2] * hs, oy + sg[3] * hs); x.stroke(); if (lum(hexToRgb(safeHex(p.hex))) > 0.6) { x.strokeStyle = "rgba(0,0,0,.5)"; x.lineWidth = 0.12; x.stroke(); } }
+  for (const k of P.knots) { const p = P.palette[k[2]]; if (!p) continue; x.beginPath(); x.arc(ox + k[0] * hs, oy + k[1] * hs, c * 0.28, 0, Math.PI * 2); x.fillStyle = safeHex(p.hex); x.fill(); x.strokeStyle = "#111"; x.lineWidth = 0.15; x.stroke(); }
   x.restore();
   // cetveller (tüm şemaya göre numara)
   for (let xx = Math.ceil(pg.x0 / 10) * 10; xx <= pg.x1; xx += 10) { txt(x, String(xx), gx + (xx - pg.x0) * c, gy - 1.6, 2.6, 500, "#333", "center"); }
